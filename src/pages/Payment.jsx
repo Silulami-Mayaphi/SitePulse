@@ -9,7 +9,8 @@ export default function Payment() {
   const site = searchParams.get("site");
   const pkg = searchParams.get("pkg");
   const price = searchParams.get("price");
-  const email = searchParams.get("email");
+  // eslint-disable-next-line no-unused-vars
+const email = searchParams.get("email");
 
   useEffect(() => {
     // Generate order number

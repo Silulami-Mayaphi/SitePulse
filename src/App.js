@@ -9,10 +9,18 @@ import {
 import { Chart as ChartJS, ArcElement, Tooltip, Legend } from "chart.js";
 import { Doughnut } from "react-chartjs-2";
 import ClipLoader from "react-spinners/ClipLoader";
-import Payment from "./pages/Payment"; // Payment page import
+import Payment from "./pages/Payment";
 import { BrowserRouter as Router, Routes, Route, useNavigate } from "react-router-dom";
 
 ChartJS.register(ArcElement, Tooltip, Legend);
+
+/* =========================
+   SMART API BASE URL
+   (works locally + Vercel)
+========================= */
+
+const API_URL = import.meta.env.VITE_API_URL;
+
 
 function AnalyzerApp() {
   const navigate = useNavigate();
@@ -34,17 +42,23 @@ function AnalyzerApp() {
     { title: "Mobile Friendly", price: 1099, label: "R1,099", description: "Ensure full mobile responsiveness and usability." },
   ];
 
+  /* ============ FIXED ANALYZE FUNCTION ============ */
   const analyzeSite = async () => {
-    if (!url.trim()) return;
+    if (!url.trim()) {
+      setError("Please enter a website first.");
+      return;
+    }
+
     setLoading(true);
     setError("");
     setData(null);
 
     try {
-      const res = await axios.post("http://localhost:5000/analyze", { url });
+      const res = await axios.post(`${API_URL}/analyze`, { url });
       setData(res.data);
     } catch (err) {
-      setError("Could not fetch website. Make sure the URL is correct.");
+      console.error("Analyze error:", err);
+      setError("Could not fetch website. Make sure the URL is correct and includes https://");
     }
 
     setLoading(false);
@@ -56,10 +70,13 @@ function AnalyzerApp() {
   };
 
   const handleEmailSubmit = async () => {
-    if (!email.trim()) return;
+    if (!email.trim()) {
+      alert("Please enter an email.");
+      return;
+    }
 
     try {
-      await axios.post("http://localhost:5000/lead", {
+      await axios.post(`${API_URL}/lead`, {
         email,
         website: url,
         selectedPackage,
@@ -67,9 +84,9 @@ function AnalyzerApp() {
 
       setShowModal(false);
       setThankYou(true);
-      setEmail("");
     } catch (err) {
-      alert("Something went wrong, try again.");
+      console.error(err);
+      alert("Something went wrong sending your email.");
     }
   };
 
@@ -83,8 +100,9 @@ function AnalyzerApp() {
     const encodedSite = encodeURIComponent(url);
     const encodedPkg = encodeURIComponent(pkg.title);
 
-    // Pass price and email to the payment page
-    navigate(`/pay?site=${encodedSite}&pkg=${encodedPkg}&price=${pkg.price}&email=${email}`);
+    navigate(
+      `/pay?site=${encodedSite}&pkg=${encodedPkg}&price=${pkg.price}&email=${email}`
+    );
   };
 
   const cards = [
@@ -104,8 +122,12 @@ function AnalyzerApp() {
     labels: ["Performance", "SEO", "Security", "Mobile"],
     datasets: [
       {
-        data: [data.performance.score, data.seo.score, data.security.score, data.mobile.score],
-        backgroundColor: ["#22C55E", "#FACC15", "#EF4444", "#3B82F6"],
+        data: [
+          data.performance.score,
+          data.seo.score,
+          data.security.score,
+          data.mobile.score,
+        ],
       },
     ],
   };
@@ -114,15 +136,18 @@ function AnalyzerApp() {
     <div className="min-h-screen bg-gray-900 text-gray-100 px-4 md:px-12 py-8">
       <header className="text-center mb-12">
         <h1 className="text-5xl font-bold text-cyan-400 mb-4">SitePulse</h1>
-        <p className="text-gray-300 mb-6 text-lg">Diagnose your website and get actionable insights in seconds.</p>
+        <p className="text-gray-300 mb-6 text-lg">
+          Diagnose your website and get actionable insights in seconds.
+        </p>
 
         <div className="flex flex-col md:flex-row justify-center items-center gap-4">
           <input
-            className="p-3 w-full md:w-96 rounded-lg border-2 border-gray-700 focus:border-cyan-400 bg-gray-800 text-white transition"
-            placeholder="Enter website URL"
+            className="p-3 w-full md:w-96 rounded-lg border-2 border-gray-700 focus:border-cyan-400 bg-gray-800 text-white"
+            placeholder="Enter website URL (include https://)"
             value={url}
             onChange={(e) => setUrl(e.target.value)}
           />
+
           <button
             className="bg-cyan-500 hover:bg-cyan-600 text-white font-semibold px-6 py-3 rounded-lg"
             onClick={analyzeSite}
@@ -135,7 +160,11 @@ function AnalyzerApp() {
         {error && <p className="text-red-500 mt-4">{error}</p>}
       </header>
 
-      {loading && <div className="flex justify-center my-8"><ClipLoader color="#0EA5E9" size={50} /></div>}
+      {loading && (
+        <div className="flex justify-center my-8">
+          <ClipLoader color="#0EA5E9" size={50} />
+        </div>
+      )}
 
       {data && (
         <section>
@@ -143,44 +172,37 @@ function AnalyzerApp() {
             {cards.map(card => (
               <div
                 key={card.key}
-                className={`p-5 rounded-xl cursor-pointer bg-gradient-to-r ${getColor(data[card.key].score)}`}
-                onClick={() => setExpandedCard(expandedCard === card.key ? null : card.key)}
+                className={`p-5 rounded-xl cursor-pointer bg-gradient-to-r ${getColor(
+                  data[card.key].score
+                )}`}
+                onClick={() =>
+                  setExpandedCard(expandedCard === card.key ? null : card.key)
+                }
               >
                 <div className="flex items-center justify-between">
                   <h2 className="font-bold text-lg">{card.label}</h2>
                   <div className="text-2xl">{card.icon}</div>
                 </div>
 
-                <p className="text-4xl font-extrabold mt-2">{data[card.key].score}%</p>
+                <p className="text-4xl font-extrabold mt-2">
+                  {data[card.key].score}%
+                </p>
                 <p className="mt-1">{data[card.key].status}</p>
 
-                {expandedCard === card.key && <div className="mt-3 bg-gray-800 p-3 rounded-lg">{data[card.key].recommendation}</div>}
+                {expandedCard === card.key && (
+                  <div className="mt-3 bg-gray-800 p-3 rounded-lg">
+                    {data[card.key].recommendation}
+                  </div>
+                )}
               </div>
             ))}
           </div>
 
           <div className="max-w-md mx-auto bg-gray-800 p-6 rounded-xl mb-12">
-            <h2 className="text-xl font-bold text-center mb-4 text-cyan-400">Overall Score</h2>
+            <h2 className="text-xl font-bold text-center mb-4 text-cyan-400">
+              Overall Score
+            </h2>
             <Doughnut data={chartData} />
-          </div>
-
-          <div className="mb-12">
-            <h2 className="text-3xl font-bold text-cyan-400 mb-6 text-center">Service Packages</h2>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
-              {packages.map(pkg => (
-                <div key={pkg.title} className="bg-gray-800 rounded-xl p-5">
-                  <h3 className="text-xl font-bold mb-2">{pkg.title}</h3>
-                  <p className="text-gray-300 mb-4">{pkg.description}</p>
-                  <p className="text-cyan-400 font-bold mb-4">{pkg.label}</p>
-                  <button
-                    className="w-full bg-cyan-500 hover:bg-cyan-600 text-white font-semibold py-2 rounded-lg"
-                    onClick={() => handleHireClick(pkg.title)}
-                  >
-                    Hire me to fix
-                  </button>
-                </div>
-              ))}
-            </div>
           </div>
         </section>
       )}
@@ -188,7 +210,10 @@ function AnalyzerApp() {
       {showModal && (
         <div className="fixed inset-0 bg-black bg-opacity-70 flex justify-center items-center">
           <div className="bg-gray-900 rounded-xl p-6 w-80">
-            <h3 className="text-xl font-bold text-cyan-400 mb-4">Enter your email</h3>
+            <h3 className="text-xl font-bold text-cyan-400 mb-4">
+              Enter your email
+            </h3>
+
             <input
               type="email"
               placeholder="you@example.com"
@@ -196,8 +221,20 @@ function AnalyzerApp() {
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
-            <button className="w-full bg-cyan-500 py-2 rounded-lg" onClick={handleEmailSubmit}>Submit</button>
-            <button className="w-full mt-2 bg-gray-700 py-2 rounded-lg" onClick={() => setShowModal(false)}>Cancel</button>
+
+            <button
+              className="w-full bg-cyan-500 py-2 rounded-lg"
+              onClick={handleEmailSubmit}
+            >
+              Submit
+            </button>
+
+            <button
+              className="w-full mt-2 bg-gray-700 py-2 rounded-lg"
+              onClick={() => setShowModal(false)}
+            >
+              Cancel
+            </button>
           </div>
         </div>
       )}
@@ -205,13 +242,26 @@ function AnalyzerApp() {
       {thankYou && (
         <div className="fixed inset-0 bg-black bg-opacity-70 flex justify-center items-center">
           <div className="bg-gray-900 rounded-xl p-6 w-96 text-center">
-            <h3 className="text-xl font-bold text-cyan-400 mb-4">Thank You!</h3>
-            <p className="text-gray-300 mb-4">Check your email to complete your order.</p>
+            <h3 className="text-xl font-bold text-cyan-400 mb-4">
+              Thank You!
+            </h3>
+            <p className="text-gray-300 mb-4">
+              Check your email to complete your order.
+            </p>
 
-            <button className="w-full bg-cyan-500 py-2 rounded-lg mb-2" onClick={goToPayment}>
+            <button
+              className="w-full bg-cyan-500 py-2 rounded-lg mb-2"
+              onClick={goToPayment}
+            >
               Proceed to Payment Now
             </button>
-            <button className="w-full bg-gray-700 py-2 rounded-lg" onClick={() => setThankYou(false)}>Close</button>
+
+            <button
+              className="w-full bg-gray-700 py-2 rounded-lg"
+              onClick={() => setThankYou(false)}
+            >
+              Close
+            </button>
           </div>
         </div>
       )}
@@ -224,7 +274,7 @@ export default function App() {
     <Router>
       <Routes>
         <Route path="/" element={<AnalyzerApp />} />
-        <Route path="/pay" element={<Payment />} /> {/* Payment page route */}
+        <Route path="/pay" element={<Payment />} />
       </Routes>
     </Router>
   );
